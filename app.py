@@ -248,15 +248,25 @@ def render_full_chart(
     return fig
 
 def render_disclosure_table(target_code: str, code_to_corp: dict, page_count: int = 15):
+    naver_news_url = f"https://finance.naver.com/item/news_notice.naver?code={target_code}"
+    dart_search_url = f"https://dart.fss.or.kr/dsab007/main.do"
+
     if not OPENDART_API_KEY:
-        st.warning(".env 파일에서 OPENDART_API_KEY를 찾지 못했습니다.")
+        st.warning("OpenDART API 키가 설정되지 않았습니다.")
+        st.link_button("네이버 금융 공시 바로가기", naver_news_url)
         return
+
+    lookup_code = "005930" if target_code == "005935" else target_code
+    corp_code = code_to_corp.get(lookup_code)
+
+    if not corp_code:
+        st.info("해외 서버(Streamlit Cloud) 환경에서 OpenDART 기업 목록 접속이 지연되어 실시간 표를 불러오지 못했습니다. 아래 버튼으로 바로 확인하실 수 있습니다.")
+        c1, c2 = st.columns(2)
+        c1.link_button("네이버 금융 공시 바로가기", naver_news_url, width="stretch")
+        c2.link_button("DART 전자공시시스템 열기", dart_search_url, width="stretch")
+        return
+
     try:
-        lookup_code = "005930" if target_code == "005935" else target_code
-        corp_code = code_to_corp.get(lookup_code)
-        if not corp_code:
-            st.info(f"종목코드 `{target_code}`의 기업 정보를 찾지 못했습니다.")
-            return
         disc_df = fetch_disclosures(OPENDART_API_KEY, corp_code, page_count=page_count)
         st.dataframe(
             disc_df,
@@ -266,8 +276,9 @@ def render_disclosure_table(target_code: str, code_to_corp: dict, page_count: in
                 "원문링크": st.column_config.LinkColumn("원문링크", display_text="공시 보기")
             } if "원문링크" in disc_df.columns else None,
         )
-    except Exception as e:
-        st.error(f"공시 조회 중 오류: {e}")
+    except Exception:
+        st.info("OpenDART 공시 조회가 지연되었습니다. 아래 버튼으로 바로 확인하실 수 있습니다.")
+        st.link_button("네이버 금융 공시 바로가기", naver_news_url)
 
 # --- 네이버 금융 JSON API 기반 후보 종목 수집 ---
 def get_krx_candidates(market: str, mode: str, min_value_eok: float, min_change_pct: float, top_n: int) -> tuple[str, pd.DataFrame]:
