@@ -49,7 +49,9 @@ def save_watchlist(wl: dict):
 def load_corp_info(api_key: str) -> tuple[dict, dict]:
     code_to_corp = {}
     name_to_code = {
+        "삼성전자": "005930",
         "삼성전자우": "005935",
+        "대한광통신": "010170",
         "현대차우": "005385",
         "현대차2우B": "005387",
         "LG전자우": "066575",
@@ -59,21 +61,24 @@ def load_corp_info(api_key: str) -> tuple[dict, dict]:
         return code_to_corp, name_to_code
 
     url = "https://opendart.fss.or.kr/api/corpCode.xml"
-    res = requests.get(url, params={"crtfc_key": api_key}, timeout=15)
-    res.raise_for_status()
-    with zipfile.ZipFile(io.BytesIO(res.content)) as zf:
-        xml_data = zf.read(zf.namelist()[0])
-    root = ET.fromstring(xml_data)
-    for item in root.findall("list"):
-        stock_code = (item.findtext("stock_code") or "").strip()
-        corp_code = (item.findtext("corp_code") or "").strip()
-        corp_name = (item.findtext("corp_name") or "").strip()
-        if stock_code and corp_code:
-            code_to_corp[stock_code] = corp_code
-            if corp_name:
-                name_to_code[corp_name] = stock_code
+    try:
+        res = requests.get(url, params={"crtfc_key": api_key}, timeout=30)
+        res.raise_for_status()
+        with zipfile.ZipFile(io.BytesIO(res.content)) as zf:
+            xml_data = zf.read(zf.namelist()[0])
+        root = ET.fromstring(xml_data)
+        for item in root.findall("list"):
+            stock_code = (item.findtext("stock_code") or "").strip()
+            corp_code = (item.findtext("corp_code") or "").strip()
+            corp_name = (item.findtext("corp_name") or "").strip()
+            if stock_code and corp_code:
+                code_to_corp[stock_code] = corp_code
+                if corp_name:
+                    name_to_code[corp_name] = stock_code
+    except Exception:
+        # 해외 서버(Streamlit Cloud)에서 OpenDART 접속 지연 시 앱이 멈추지 않도록 방지
+        pass
     return code_to_corp, name_to_code
-
 def resolve_stock_query(query: str, name_to_code: dict) -> tuple[str, str]:
     q = query.strip()
     if not q:
